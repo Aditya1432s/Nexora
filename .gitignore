@@ -40,3 +40,4 @@ backup/
 
 # Local API specification
 openapi.json
+.neon
