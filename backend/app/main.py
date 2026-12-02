@@ -1,13 +1,20 @@
 ﻿
-from fastapi import FastAPI
+import logging
+from time import perf_counter
+
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
+from app.core.logging_config import configure_logging
 from app.db.session import Base, engine
 from app.models import models
 from app.api.auth import router as auth_router
 from app.api.tasks import router as tasks_router
 
+
+configure_logging(settings.environment)
+logger = logging.getLogger("nexora")
 
 Base.metadata.create_all(bind=engine)
 
@@ -15,6 +22,7 @@ app = FastAPI(
     title=settings.app_name,
     version="0.1.0"
 )
+
 
 # CORS configuration
 app.add_middleware(
@@ -24,6 +32,46 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
+
+
+# Request logging middleware
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    start_time = perf_counter()
+
+    try:
+        response = await call_next(request)
+
+    except Exception as exc:
+        duration_ms = round((perf_counter() - start_time) * 1000, 2)
+
+        logger.exception(
+            "Request failed",
+            extra={
+                "event": "request_failed",
+                "http_method": request.method,
+                "http_path": request.url.path,
+                "duration_ms": duration_ms,
+                "error_type": type(exc).__name__,
+            },
+        )
+        raise
+
+    duration_ms = round((perf_counter() - start_time) * 1000, 2)
+
+    logger.info(
+        "Request completed",
+        extra={
+            "event": "request_completed",
+            "http_method": request.method,
+            "http_path": request.url.path,
+            "status_code": response.status_code,
+            "duration_ms": duration_ms,
+        },
+    )
+
+    return response
+
 
 # API routes
 app.include_router(
