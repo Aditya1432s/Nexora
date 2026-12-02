@@ -1,5 +1,4 @@
 
-
 name: Nexora CI
 
 on:
@@ -57,6 +56,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Run frontend tests
+        run: npm run test:run
 
       - name: Build frontend
         run: npm run build
