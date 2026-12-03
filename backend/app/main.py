@@ -2,8 +2,10 @@
 import logging
 from time import perf_counter
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
 from app.core.logging_config import configure_logging
@@ -85,9 +87,41 @@ app.include_router(
 )
 
 
+# Health and Readiness Checks
 @app.get("/health", tags=["Health"])
-def health():
+@app.get("/health/live", tags=["Health"])
+def health_live():
     return {
-        "status": "healthy",
+        "status": "alive",
         "service": "Nexora API"
     }
+
+
+@app.get("/health/ready", tags=["Health"])
+def health_ready(response: Response):
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+
+        return {
+            "status": "ready",
+            "service": "Nexora API",
+            "database": "connected"
+        }
+
+    except SQLAlchemyError as exc:
+        response.status_code = 503
+
+        logger.error(
+            "Database readiness check failed",
+            extra={
+                "event": "database_readiness_failed",
+                "error_type": type(exc).__name__,
+            },
+        )
+
+        return {
+            "status": "unavailable",
+            "service": "Nexora API",
+            "database": "disconnected"
+        }
