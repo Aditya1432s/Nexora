@@ -1,7 +1,10 @@
+
 import os
 
 os.environ["DATABASE_URL"] = "sqlite://"
-os.environ["SECRET_KEY"] = "test-secret-key-that-is-at-least-32-characters-long"
+os.environ["SECRET_KEY"] = (
+    "test-secret-key-that-is-at-least-32-characters-long"
+)
 
 import pytest
 from sqlalchemy import create_engine
@@ -12,6 +15,14 @@ from fastapi.testclient import TestClient
 from app.db.session import Base, get_db
 from app.models import models
 from app.main import app
+from app.core.rate_limit import limiter
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limits():
+    limiter.reset()
+    yield
+    limiter.reset()
 
 
 @pytest.fixture

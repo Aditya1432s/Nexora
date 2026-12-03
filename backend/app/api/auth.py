@@ -1,31 +1,82 @@
-﻿from fastapi import APIRouter, Depends, HTTPException, status
+﻿
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
 from app.db.session import get_db
 from app.models.models import User
 from app.schemas.schemas import UserCreate, UserOut, Token
-from app.core.security import hash_password, verify_password, create_access_token, get_current_user
+from app.core.security import (
+    hash_password,
+    verify_password,
+    create_access_token,
+    get_current_user,
+)
+from app.core.rate_limit import limiter
+
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
-@router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-def register(data: UserCreate, db: Session = Depends(get_db)):
+
+@router.post(
+    "/register",
+    response_model=UserOut,
+    status_code=status.HTTP_201_CREATED
+)
+@limiter.limit("3/hour")
+def register(
+    request: Request,
+    data: UserCreate,
+    db: Session = Depends(get_db)
+):
     email = data.email.lower()
+
     if db.scalar(select(User).where(User.email == email)):
-        raise HTTPException(status_code=409, detail="Email is already registered")
-    user = User(name=data.name, email=email, hashed_password=hash_password(data.password))
+        raise HTTPException(
+            status_code=409,
+            detail="Email is already registered"
+        )
+
+    user = User(
+        name=data.name,
+        email=email,
+        hashed_password=hash_password(data.password)
+    )
+
     db.add(user)
     db.commit()
     db.refresh(user)
+
     return user
 
+
 @router.post("/login", response_model=Token)
-def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    user = db.scalar(select(User).where(User.email == form.username.lower()))
-    if not user or not verify_password(form.password, user.hashed_password):
-        raise HTTPException(status_code=401, detail="Incorrect email or password")
-    return Token(access_token=create_access_token(user.id))
+@limiter.limit("5/minute")
+def login(
+    request: Request,
+    form: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(get_db)
+):
+    user = db.scalar(
+        select(User).where(
+            User.email == form.username.lower()
+        )
+    )
+
+    if not user or not verify_password(
+        form.password,
+        user.hashed_password
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Incorrect email or password"
+        )
+
+    return Token(
+        access_token=create_access_token(user.id)
+    )
+
 
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(get_current_user)):

@@ -1,5 +1,4 @@
 ﻿
-
 import logging
 from time import perf_counter
 
@@ -8,9 +7,12 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 
 from app.core.config import settings
 from app.core.logging_config import configure_logging
+from app.core.rate_limit import limiter
 from app.db.session import Base, engine
 from app.models import models
 from app.api.auth import router as auth_router
@@ -38,6 +40,14 @@ Base.metadata.create_all(bind=engine)
 app = FastAPI(
     title=settings.app_name,
     version="0.1.0"
+)
+
+
+# Rate limiting configuration
+app.state.limiter = limiter
+app.add_exception_handler(
+    RateLimitExceeded,
+    _rate_limit_exceeded_handler
 )
 
 
