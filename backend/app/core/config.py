@@ -6,6 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     app_name: str = "Nexora API"
     environment: str = "development"
+    sentry_dsn: str | None = None
     api_v1_prefix: str = "/api/v1"
 
     database_url: str
@@ -30,4 +31,3 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-

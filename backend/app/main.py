@@ -2,6 +2,7 @@
 import logging
 from time import perf_counter
 
+import sentry_sdk
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -15,8 +16,19 @@ from app.api.auth import router as auth_router
 from app.api.tasks import router as tasks_router
 
 
+# Configure application logging
 configure_logging(settings.environment)
 logger = logging.getLogger("nexora")
+
+
+# Initialize Sentry error monitoring
+if settings.sentry_dsn:
+    sentry_sdk.init(
+        dsn=settings.sentry_dsn,
+        environment=settings.environment,
+        send_default_pii=False,
+    )
+
 
 Base.metadata.create_all(bind=engine)
 
