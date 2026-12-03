@@ -1,4 +1,5 @@
 ﻿
+
 import logging
 from time import perf_counter
 
@@ -32,6 +33,8 @@ if settings.sentry_dsn:
 
 Base.metadata.create_all(bind=engine)
 
+
+# Initialize FastAPI application
 app = FastAPI(
     title=settings.app_name,
     version="0.1.0"
@@ -82,6 +85,23 @@ async def log_requests(request: Request, call_next):
             "status_code": response.status_code,
             "duration_ms": duration_ms,
         },
+    )
+
+    return response
+
+
+# Security Headers Middleware
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = (
+        "strict-origin-when-cross-origin"
+    )
+    response.headers["Permissions-Policy"] = (
+        "camera=(), microphone=(), geolocation=()"
     )
 
     return response
