@@ -1,4 +1,5 @@
 
+import os
 from ipaddress import ip_address
 
 from slowapi import Limiter
@@ -19,5 +20,5 @@ def get_client_ip(request):
 
 limiter = Limiter(
     key_func=get_client_ip,
-    storage_uri="memory://",
+    storage_uri=os.getenv("REDIS_URL", "memory://"),
 )
